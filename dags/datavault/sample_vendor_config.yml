@@ -1,0 +1,89 @@
+# Data Vault Configuration — Sample Vendor
+#
+# Demonstrates:
+# - YAML-driven Data Vault entity definitions
+# - Hub, Link, and Satellite table mappings
+# - SQL template references per entity type
+# - Field mapping from source to DV schema
+# - Constants and default values for ghost records
+#
+# This config is consumed by the DataVaultOperator to generate
+# and execute SQL MERGE statements for each entity.
+
+vendor_name: vendor_alpha
+description: "Sample vendor sales ingestion Data Vault configuration"
+source_system: vendor_alpha_sales
+
+# Snowflake stage and file format
+stage: cloud_stage
+file_format: parquet_format
+
+# ---------------------------------------------------------------------------
+# Hub Tables — unique business keys
+# ---------------------------------------------------------------------------
+hubs:
+  h_product:
+    template: merge_template
+    sql_file: common/sql/hub_product.sql
+    business_key: product_code
+    hash_key: HKEY_PRODUCT
+
+  h_location:
+    template: merge_template
+    sql_file: common/sql/hub_location.sql
+    business_key: location_code
+    hash_key: HKEY_LOCATION
+
+# ---------------------------------------------------------------------------
+# Link Tables — relationships between hubs
+# ---------------------------------------------------------------------------
+links:
+  l_product_location:
+    template: merge_template
+    sql_file: common/sql/link_product_location.sql
+    hash_key: HKEY_L_PRODUCT_LOCATION
+    parent_hubs:
+      - h_product
+      - h_location
+    business_keys:
+      - product_code
+      - location_code
+
+# ---------------------------------------------------------------------------
+# Satellite Tables — descriptive attributes (SCD Type 2)
+# ---------------------------------------------------------------------------
+satellites:
+  hsat_product_details:
+    template: merge_template
+    sql_file: common/sql/satellite_product_details.sql
+    parent_hub: h_product
+    hashdiff_columns:
+      - product_name
+      - category
+      - subcategory
+      - brand
+      - size
+      - unit_of_measure
+
+  lsat_sales_metrics:
+    template: merge_template
+    sql_file: common/sql/satellite_sales_metrics.sql
+    parent_link: l_product_location
+    hashdiff_columns:
+      - units_sold
+      - gross_revenue
+      - discount_amount
+      - net_revenue
+
+# ---------------------------------------------------------------------------
+# Constants — default values for null business keys (ghost records)
+# ---------------------------------------------------------------------------
+constants:
+  ghost_record_key: "-1"
+  null_indicators:
+    - "-"
+    - "?"
+    - "nan"
+    - "null"
+    - "NULL"
+    - ""
